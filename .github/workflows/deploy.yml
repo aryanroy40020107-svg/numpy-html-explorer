@@ -1,0 +1,56 @@
+name: Build and Deploy NumPy Explorer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout script repository
+        uses: actions/checkout@v4
+
+      - name: Sparse-checkout NumPy Milestones (v1.0.0 -> v1.16.0 -> Latest)
+        run: |
+          mkdir -p /tmp/repos
+          NP_HOST="github.com"
+          NP_PATH="numpy/numpy.git"
+          NP_REPO="https://${NP_HOST}/${NP_PATH}"
+
+          git clone --depth 1 --filter=blob:none --sparse --branch "v1.0.0" "$NP_REPO" "/tmp/repos/numpy-1.0.0"
+          git -C "/tmp/repos/numpy-1.0.0" sparse-checkout set --no-cone \
+            numpy/core/src \
+            numpy/core/include
+
+          git clone --depth 1 --filter=blob:none --sparse --branch "v1.16.0" "$NP_REPO" "/tmp/repos/numpy-1.16.0"
+          git -C "/tmp/repos/numpy-1.16.0" sparse-checkout set --no-cone \
+            numpy/core/src/multiarray \
+            numpy/core/src/umath \
+            numpy/core/src/common \
+            numpy/core/include
+
+          git clone --depth 1 --filter=blob:none --sparse "$NP_REPO" "/tmp/repos/numpy-latest"
+          git -C "/tmp/repos/numpy-latest" sparse-checkout set --no-cone \
+            numpy/_core/src/multiarray \
+            numpy/_core/src/umath \
+            numpy/_core/src/common \
+            numpy/_core/include
+
+      - name: Generate Multi-Version Clickable HTML
+        run: |
+          python3 build_html.py /tmp/repos /tmp/site
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: /tmp/site
+
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4
