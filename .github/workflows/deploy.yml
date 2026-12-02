@@ -17,14 +17,16 @@ jobs:
       - name: Checkout script repository
         uses: actions/checkout@v4
 
-      - name: Sparse-checkout NumPy Milestones (v1.0.0 -> v1.16.0 -> Latest)
+      - name: Sparse-checkout NumPy Milestones (v1.0 -> v1.16.0 -> Latest)
         run: |
           mkdir -p /tmp/repos
           NP_HOST="github.com"
           NP_PATH="numpy/numpy.git"
           NP_REPO="https://${NP_HOST}/${NP_PATH}"
 
-          git clone --depth 1 --filter=blob:none --sparse --branch "v1.0.0" "$NP_REPO" "/tmp/repos/numpy-1.0.0"
+          T10=$(git ls-remote --tags --refs "$NP_REPO" 'refs/tags/v1.0*' | awk -F/ '{print $3}' | sort -V | head -n 1)
+
+          git clone --depth 1 --filter=blob:none --sparse --branch "$T10" "$NP_REPO" "/tmp/repos/numpy-1.0.0"
           git -C "/tmp/repos/numpy-1.0.0" sparse-checkout set --no-cone \
             numpy/core/src \
             numpy/core/include
